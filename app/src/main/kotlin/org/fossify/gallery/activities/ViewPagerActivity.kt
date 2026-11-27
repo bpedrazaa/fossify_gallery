@@ -580,12 +580,10 @@ class ViewPagerActivity : BaseViewerActivity(), ViewPager.OnPageChangeListener, 
     private fun updatePagerItems(media: MutableList<Medium>) {
         val pagerAdapter = MyPagerAdapter(this, supportFragmentManager, media)
         if (!isDestroyed) {
-            pagerAdapter.shouldInitFragment = mPos < 5
             binding.viewPager.apply {
                 // must remove the listener before changing adapter, otherwise it might cause `mPos` to be set to 0
                 removeOnPageChangeListener(this@ViewPagerActivity)
                 adapter = pagerAdapter
-                pagerAdapter.shouldInitFragment = true
                 addOnPageChangeListener(this@ViewPagerActivity)
                 currentItem = mPos
             }
@@ -1334,8 +1332,16 @@ class ViewPagerActivity : BaseViewerActivity(), ViewPager.OnPageChangeListener, 
             return
         }
 
-        val isPlaying = (getCurrentFragment() as? VideoFragment)?.mIsPlaying == true
-        if (!ignorePlayingVideos && isPlaying && !isExternalIntent()) {
+        // skip only when the pager already shows the requested item, a provisional list still needs the folder
+        val pagerAdapter = binding.viewPager.adapter as? MyPagerAdapter
+        val currentVideo = getCurrentFragment() as? VideoFragment
+        val videoActive = !ignorePlayingVideos &&
+            (currentVideo?.hasActivePlayer() == true || currentVideo?.mIsPlaying == true)
+        val pagerIsTrusted = !isExternalIntent() &&
+            pagerAdapter != null &&
+            pagerAdapter.count > 1 &&
+            pagerAdapter.media.getOrNull(binding.viewPager.currentItem)?.path.equals(mPath, true)
+        if (videoActive && pagerIsTrusted) {
             return
         }
 

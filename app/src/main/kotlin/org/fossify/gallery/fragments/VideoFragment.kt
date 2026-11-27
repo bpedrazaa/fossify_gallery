@@ -121,6 +121,8 @@ class VideoFragment : ViewPagerFragment(), TextureView.SurfaceTextureListener,
     private var mPositionAtPause = 0L
     var mIsPlaying = false
 
+    fun hasActivePlayer() = mExoPlayer != null
+
     private var mExoPlayer: ExoPlayer? = null
     private var mVideoSize = Point(1, 1)
     private var mTimerHandler = Handler()
@@ -840,9 +842,7 @@ class VideoFragment : ViewPagerFragment(), TextureView.SurfaceTextureListener,
         }
 
         mWasVideoStarted = true
-        if (mIsPlayerPrepared) {
-            mIsPlaying = true
-        }
+        mIsPlaying = true
         mExoPlayer?.playWhenReady = true
         activity?.window?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
     }
@@ -869,7 +869,7 @@ class VideoFragment : ViewPagerFragment(), TextureView.SurfaceTextureListener,
     }
 
     private fun setPosition(milliseconds: Long) {
-        mExoPlayer?.seekTo(milliseconds)
+        mExoPlayer?.takeIf { it.currentPosition != milliseconds }?.seekTo(milliseconds)
         mSeekBar.progress = milliseconds.toInt()
         mCurrTimeView.text = milliseconds.getFormattedDuration()
 
@@ -895,7 +895,9 @@ class VideoFragment : ViewPagerFragment(), TextureView.SurfaceTextureListener,
         if (mDuration == 0L) {
             mDuration = mExoPlayer!!.duration
             setupTimeHolder()
-            setPosition(mCurrTime)
+            if (mCurrTime > 0L) {
+                setPosition(mCurrTime)
+            }
         }
 
         if (mPositionWhenInit != 0L && !mWasPlayerInited) {
