@@ -28,8 +28,7 @@ JPEG, JPEG XL, PNG, MP4, MKV, RAW, SVG, GIF, AVIF, videos, and more – we've go
 Experience the beauty of intuitive material design with dynamic themes. Want more? Dive into custom themes and make your gallery truly unique.
 
 **🍴 FORK ADDITIONS:**  
-This fork installs as **Gallery Mod** next to the official app, with two additions on top of upstream:
-- "Make square" in the viewer pads a still photo to a square with black and saves a copy beside the original.
+This fork installs as **Gallery Mod** next to the official app, with one addition on top of upstream:
 - The folder grid centers its last row, for any column count.
 
 ➡️ Explore more Fossify apps: https://www.fossify.org<br>
