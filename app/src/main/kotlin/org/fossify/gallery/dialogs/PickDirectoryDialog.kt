@@ -7,11 +7,13 @@ import android.widget.Toast
 import androidx.activity.addCallback
 import androidx.appcompat.app.AlertDialog
 import androidx.recyclerview.widget.RecyclerView
+import com.google.android.material.chip.Chip
 import org.fossify.commons.activities.BaseSimpleActivity
 import org.fossify.commons.dialogs.CreateNewFolderDialog
 import org.fossify.commons.dialogs.FilePickerDialog
 import org.fossify.commons.extensions.beGone
 import org.fossify.commons.extensions.beInvisible
+import org.fossify.commons.extensions.beVisible
 import org.fossify.commons.extensions.beVisibleIf
 import org.fossify.commons.extensions.getAlertDialogBuilder
 import org.fossify.commons.extensions.getDefaultCopyDestinationPath
@@ -46,9 +48,12 @@ import org.fossify.gallery.extensions.getPathLocation
 import org.fossify.gallery.extensions.getSortedDirectories
 import org.fossify.gallery.extensions.navigationChildDirs
 import org.fossify.gallery.extensions.shouldFolderBeVisible
+import org.fossify.gallery.helpers.Config
 import org.fossify.gallery.models.Directory
 import java.io.File
 import java.util.Locale
+
+private const val MAX_RECENT_DESTINATIONS = 5
 
 class PickDirectoryDialog(
     val activity: BaseSimpleActivity,
@@ -94,6 +99,7 @@ class PickDirectoryDialog(
         }
 
         configureSearchView()
+        setupRecentDestinations()
 
         val builder = activity.getAlertDialogBuilder()
             .setPositiveButton(R.string.select_this_folder, null)
@@ -166,9 +172,30 @@ class PickDirectoryDialog(
         searchBarContainer.setBackgroundColor(Color.TRANSPARENT)
     }
 
-    private fun updateSearchViewLeftIcon(iconResId: Int) = with(searchView.binding.topToolbarSearchIcon) {
-        post {
-            setImageResource(iconResId)
+    private fun setupRecentDestinations() {
+        if (!isPickingCopyMoveDestination) {
+            return
+        }
+
+        val paths = config.recentDestinationPaths.filter { File(it).isDirectory }
+        if (paths.isEmpty()) {
+            return
+        }
+
+        binding.recentDestinationsHolder.beVisible()
+        paths.forEach { path ->
+            val storageRoot = activity.getStorageDirectories().firstOrNull { path.startsWith(it, true) }
+            val label = if (storageRoot != null) {
+                path.substring(storageRoot.length).trim('/').ifEmpty { path }
+            } else {
+                path
+            }
+            val chip = Chip(activity).apply {
+                text = label
+                isCheckable = false
+                setOnClickListener { selectFolder(path) }
+            }
+            binding.recentDestinationsGroup.addView(chip)
         }
     }
 
@@ -237,6 +264,7 @@ class PickDirectoryDialog(
             config.lastCopyPath = it
             activity.handleLockedFolderOpening(it) { success ->
                 if (success) {
+                    config.rememberDestinationPath(it, sourcePath, isPickingCopyMoveDestination)
                     callback(it)
                 }
             }
@@ -354,6 +382,7 @@ class PickDirectoryDialog(
 
         activity.handleLockedFolderOpening(path) { success ->
             if (success) {
+                config.rememberDestinationPath(path, sourcePath, isPickingCopyMoveDestination)
                 callback(path)
             }
         }
@@ -471,4 +500,26 @@ private fun Context.createEmptyPickerDirectory(path: String): Directory {
         types = 0,
         sortValue = getDirectorySortingValue(path, name, 0, 0, modified, 0)
     )
+}
+
+private fun Config.rememberDestinationPath(
+    path: String,
+    sourcePath: String,
+    isPickingCopyMoveDestination: Boolean
+) {
+    if (!isPickingCopyMoveDestination || path.equals(sourcePath, true)) {
+        return
+    }
+
+    val paths = recentDestinationPaths
+        .filter { File(it).isDirectory && !it.equals(path, true) }
+        .toMutableList()
+    paths.add(0, path)
+    recentDestinationPaths = paths.take(MAX_RECENT_DESTINATIONS).toMutableList()
+}
+
+private fun MySearchMenu.updateSearchViewLeftIcon(iconResId: Int) = with(binding.topToolbarSearchIcon) {
+    post {
+        setImageResource(iconResId)
+    }
 }

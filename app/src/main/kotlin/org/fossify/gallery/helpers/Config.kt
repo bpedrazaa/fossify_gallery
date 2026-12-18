@@ -184,6 +184,14 @@ class Config(context: Context) : BaseConfig(context) {
         set(navigationRoots) = prefs.edit().remove(NAVIGATION_ROOTS)
             .putStringSet(NAVIGATION_ROOTS, navigationRoots).apply()
 
+    var recentDestinationPaths: MutableList<String>
+        get() {
+            val listType = object : TypeToken<List<String>>() {}.type
+            val stored = prefs.getString(RECENT_DESTINATION_PATHS, "")
+            return Gson().fromJson<ArrayList<String>>(stored, listType) ?: arrayListOf()
+        }
+        set(paths) = prefs.edit().putString(RECENT_DESTINATION_PATHS, Gson().toJson(paths)).apply()
+
     var autoplayVideos: Boolean
         get() = prefs.getBoolean(AUTOPLAY_VIDEOS, false)
         set(autoplayVideos) = prefs.edit().putBoolean(AUTOPLAY_VIDEOS, autoplayVideos).apply()
