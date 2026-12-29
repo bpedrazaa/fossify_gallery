@@ -2,15 +2,19 @@ package org.fossify.gallery.dialogs
 
 import android.content.Context
 import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
+import android.view.View
+import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
+import android.widget.PopupWindow
 import android.widget.Toast
 import androidx.activity.addCallback
 import androidx.appcompat.app.AlertDialog
 import androidx.recyclerview.widget.RecyclerView
-import com.google.android.material.chip.Chip
 import org.fossify.commons.activities.BaseSimpleActivity
 import org.fossify.commons.dialogs.CreateNewFolderDialog
 import org.fossify.commons.dialogs.FilePickerDialog
+import org.fossify.commons.extensions.applyColorFilter
 import org.fossify.commons.extensions.beGone
 import org.fossify.commons.extensions.beInvisible
 import org.fossify.commons.extensions.beVisible
@@ -18,7 +22,9 @@ import org.fossify.commons.extensions.beVisibleIf
 import org.fossify.commons.extensions.getAlertDialogBuilder
 import org.fossify.commons.extensions.getDefaultCopyDestinationPath
 import org.fossify.commons.extensions.getFilenameFromPath
+import org.fossify.commons.extensions.getProperBackgroundColor
 import org.fossify.commons.extensions.getProperPrimaryColor
+import org.fossify.commons.extensions.getProperTextColor
 import org.fossify.commons.extensions.getStorageDirectories
 import org.fossify.commons.extensions.handleHiddenFolderPasswordProtection
 import org.fossify.commons.extensions.handleLockedFolderOpening
@@ -36,6 +42,8 @@ import org.fossify.commons.views.MySearchMenu
 import org.fossify.gallery.R
 import org.fossify.gallery.adapters.DirectoryAdapter
 import org.fossify.gallery.databinding.DialogDirectoryPickerBinding
+import org.fossify.gallery.databinding.ItemRecentDestinationBinding
+import org.fossify.gallery.databinding.RecentDestinationsPopupBinding
 import org.fossify.gallery.extensions.addTempFolderIfNeeded
 import org.fossify.gallery.extensions.config
 import org.fossify.gallery.extensions.createNavigationDir
@@ -54,6 +62,10 @@ import java.io.File
 import java.util.Locale
 
 private const val MAX_RECENT_DESTINATIONS = 5
+
+private data class RecentDestination(val path: String, val name: String, val parentPath: String) {
+    val relativePath = listOf(parentPath, name).filter { it.isNotEmpty() }.joinToString("/")
+}
 
 class PickDirectoryDialog(
     val activity: BaseSimpleActivity,
@@ -182,20 +194,86 @@ class PickDirectoryDialog(
             return
         }
 
-        binding.recentDestinationsHolder.beVisible()
-        paths.forEach { path ->
-            val storageRoot = activity.getStorageDirectories().firstOrNull { path.startsWith(it, true) }
-            val label = if (storageRoot != null) {
-                path.substring(storageRoot.length).trim('/').ifEmpty { path }
+        val navigationRoots = config.navigationRoots.map { it.trimEnd('/') }.filter { it.isNotEmpty() }
+        val storageRoots = activity.getStorageDirectories().map { it.trimEnd('/') }
+        val textColor = activity.getProperTextColor()
+        val destinations = paths.map { path ->
+            val normalizedPath = path.trimEnd('/')
+            val navigationRoot = navigationRoots
+                .filter { normalizedPath.equals(it, true) || normalizedPath.startsWith("$it/", true) }
+                .maxByOrNull { it.length }
+            val basePath = navigationRoot
+                ?: storageRoots
+                    .filter { normalizedPath.equals(it, true) || normalizedPath.startsWith("$it/", true) }
+                    .maxByOrNull { it.length }
+            val relativePath = if (basePath != null) {
+                normalizedPath.substring(basePath.length).trimStart('/')
             } else {
-                path
+                normalizedPath.trimStart('/')
             }
-            val chip = Chip(activity).apply {
-                text = label
-                isCheckable = false
-                setOnClickListener { selectFolder(path) }
+            val name = when {
+                relativePath.isNotEmpty() -> relativePath.substringAfterLast('/')
+                navigationRoot != null -> navigationRoot.substringAfterLast('/')
+                else -> normalizedPath.ifEmpty { path }
             }
-            binding.recentDestinationsGroup.addView(chip)
+            val parentPath = if (relativePath.isEmpty()) "" else relativePath.substringBeforeLast('/', "")
+
+            RecentDestination(path, name, parentPath)
+        }
+
+        binding.recentDestinationsHolder.apply {
+            beVisible()
+            setOnClickListener { showRecentDestinations(destinations) }
+        }
+        binding.recentDestinationsLabel.setTextColor(textColor)
+        binding.recentDestinationsSummary.apply {
+            text = destinations.first().relativePath
+            setTextColor(textColor)
+        }
+        binding.recentDestinationsArrow.applyColorFilter(textColor)
+    }
+
+    private fun showRecentDestinations(destinations: List<RecentDestination>) {
+        val popupBinding = RecentDestinationsPopupBinding.inflate(activity.layoutInflater, null, false)
+        val popupWindow = PopupWindow(
+            popupBinding.root,
+            binding.recentDestinationsHolder.width,
+            ViewGroup.LayoutParams.WRAP_CONTENT,
+            true
+        )
+        val textColor = activity.getProperTextColor()
+        destinations.forEach { destination ->
+            val rowBinding = ItemRecentDestinationBinding.inflate(
+                activity.layoutInflater,
+                popupBinding.recentDestinationsPopupGroup,
+                false
+            )
+            rowBinding.recentDestinationIcon.applyColorFilter(textColor)
+            rowBinding.recentDestinationName.apply {
+                text = destination.name
+                setTextColor(textColor)
+            }
+            rowBinding.recentDestinationPath.apply {
+                text = destination.parentPath
+                setTextColor(textColor)
+                visibility = if (destination.parentPath.isEmpty()) View.GONE else View.VISIBLE
+            }
+            rowBinding.root.setOnClickListener {
+                popupWindow.dismiss()
+                selectFolder(destination.path)
+            }
+            popupBinding.recentDestinationsPopupGroup.addView(rowBinding.root)
+        }
+
+        popupWindow.apply {
+            isOutsideTouchable = true
+            setBackgroundDrawable(GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                setColor(activity.getProperBackgroundColor())
+                cornerRadius = activity.resources.getDimension(org.fossify.commons.R.dimen.rounded_corner_radius_big)
+            })
+            elevation = activity.resources.getDimension(org.fossify.commons.R.dimen.medium_margin)
+            showAsDropDown(binding.recentDestinationsHolder, 0, 0)
         }
     }
 

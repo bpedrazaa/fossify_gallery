@@ -24,31 +24,42 @@
             android:layout_height="wrap_content"
             android:layout_below="@+id/folder_search_view"
             android:layout_marginBottom="@dimen/small_margin"
+            android:background="?attr/selectableItemBackground"
+            android:clickable="true"
+            android:focusable="true"
             android:gravity="center_vertical"
+            android:minHeight="48dp"
             android:orientation="horizontal"
+            android:paddingStart="@dimen/activity_margin"
+            android:paddingEnd="@dimen/activity_margin"
             android:visibility="gone">
 
             <org.fossify.commons.views.MyTextView
+                android:id="@+id/recent_destinations_label"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:paddingStart="@dimen/activity_margin"
-                android:paddingEnd="@dimen/small_margin"
                 android:text="@string/recent_folders"
                 android:textSize="@dimen/smaller_text_size" />
 
-            <HorizontalScrollView
+            <org.fossify.commons.views.MyTextView
+                android:id="@+id/recent_destinations_summary"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
+                android:layout_marginStart="@dimen/small_margin"
+                android:layout_marginEnd="@dimen/small_margin"
                 android:layout_weight="1"
-                android:scrollbars="none">
+                android:alpha="0.6"
+                android:ellipsize="end"
+                android:gravity="end"
+                android:maxLines="1"
+                android:textSize="@dimen/smaller_text_size" />
 
-                <com.google.android.material.chip.ChipGroup
-                    android:id="@+id/recent_destinations_group"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    app:singleLine="true" />
-
-            </HorizontalScrollView>
+            <ImageView
+                android:id="@+id/recent_destinations_arrow"
+                android:layout_width="24dp"
+                android:layout_height="24dp"
+                android:contentDescription="@null"
+                android:src="@drawable/ic_chevron_down_vector" />
 
         </LinearLayout>
 
